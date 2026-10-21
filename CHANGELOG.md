@@ -7,6 +7,20 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ---
 
+## [1.4.3] — 2026-10-21
+
+- Job 389: describe direct stateless FactorForge 3DP browser testing; retain a clear boundary that public MCP tools do not expose this mode. ResearchOS governance is deferred in the direct test path.
+
+- Replace the Agents heading with CDS design tools. Add distinct 1DP/3DP mode cards, local approval/evidence flow, explicit local-only 3DP status and paused-watermark notice. No new MCP tool or server added.
+
+- Align homepage with registered tools; remove two unregistered catalog entries and distinguish public lookups from local approved 1DP/3DP testing.
+
+- Mitigate the development-only braces nesting advisory with a maintained local
+  MIT fork that rejects excessive AST depth. Retain normal glob semantics and
+  Next.js ESLint rules. Added attack-pattern and dependency-resolution checks.
+- npm audit does not apply upstream advisory matching to a local file dependency;
+  zero reported advisories must be read with vendor/braces/PATCH.md and regression evidence.
+
 ## [1.4.2] — 2026-10-08
 
 - Refresh the runtime source-map dependency after production verification. Runtime dependency audit is clean; development-tool advisories remain tracked separately.

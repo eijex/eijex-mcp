@@ -73,3 +73,11 @@ FactorForge CDS generates in-silico CDS design candidates and pre-synthesis revi
 - **Email** — eijex.lab@gmail.com
 - **FactorForge** — [factorforge.eijex.com](https://factorforge.eijex.com)
 - **Lab** — [www.eijex.com](https://www.eijex.com)
+
+## Public catalog boundary — deployment paused
+
+The homepage distinguishes public CDS/lookup tools from the local approved 1DP/3DP workflow. PDB/AlphaFold lookup does not imply execution of experimental 3DP. Watermark is paused in current testing. Removed homepage catalog entries for `evaluate_sequence` and `optimize_protein_slm`: these names are not registered tools in this server's actual MCP handler. Existing registered tools and profile/engine enums are unchanged. Local 3DP is not newly exposed through the public endpoint.
+
+Homepage UI distinguishes callable CDS design tools from local 1DP/3DP workflows. These modes do not require separate autonomous agents or MCP servers. 3DP execution is not exposed by the public MCP endpoint; the local operator must prepare ResearchOS and registered inputs. These homepage edits are unreleased.
+
+Job 389 supersedes the Job 388 local-only browser routing: the FactorForge source now implements direct stateless 3DP browser/API testing with uploaded exact-match structure and reviewed positions. No ResearchOS approval or ValidationHub record is collected in this test path. It is unreleased; public MCP tools do not yet expose this execution mode.

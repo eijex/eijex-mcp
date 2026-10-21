@@ -1,4 +1,5 @@
 import Image from 'next/image';
+import Link from 'next/link';
 import { ALL_TOOLS } from './_lib/mcp-tools';
 import McpToolCard from './_components/McpToolCard';
 
@@ -16,17 +17,17 @@ const CONNECTION_SNIPPET = `{
 const SECTIONS = [
   {
     key: 'agent' as const,
-    label: 'Agents',
-    description: 'Run in-silico design and lookup tools with explicit public boundaries.',
+    label: 'CDS design tools',
+    description: 'Callable MCP tools for sequence-based design. Tools are not separate autonomous agents.',
   },
   {
     key: 'skill' as const,
-    label: 'Skills',
+    label: 'Database lookup tools',
     description: 'Query biomedical databases — literature, structures, pathways, and trials.',
   },
   {
     key: 'workflow' as const,
-    label: 'Workflows',
+    label: 'Research workflows',
     description: 'Multi-step research protocols — structured pipelines with decision gates.',
   },
 ] as const;
@@ -64,6 +65,37 @@ export default function Home() {
         <p className="text-xs text-zinc-400 mb-8">
           For research and in-silico use only. FactorForge tools support reviewability and reproducibility; outputs are design-review artifacts, not experimental validation, synthesis-acceptance decisions, regulatory advice, or comparative biological-performance evidence. Do not submit patient data, confidential partner data, proprietary sequences, or unpublished constructs to this public endpoint.
         </p>
+
+        <section className="mb-8" aria-labelledby="design-modes-title">
+          <h2 id="design-modes-title" className="text-lg font-semibold text-zinc-100">One platform, two design modes</h2>
+          <p className="mt-2 text-sm text-zinc-400">1DP and 3DP are optimization workflows, not separate agents or MCP servers. The tester chooses the mode; the workflow does not automatically choose a winning candidate.</p>
+          <div className="mt-5 grid gap-4 md:grid-cols-2">
+            <article className="rounded-xl border border-teal-900 bg-teal-950/20 p-5">
+              <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="font-semibold text-zinc-100">1DP · Sequence-based design</h3><span className="rounded-full bg-teal-950 px-3 py-1 text-xs text-teal-300">Public MCP tools</span></div>
+              <p className="mt-3 text-sm text-zinc-300">Protein sequence + design constraints → CDS candidates and computational checks.</p>
+              <p className="mt-3 text-xs text-zinc-400">Use the CDS design tools below. Their existing engine and profile settings remain unchanged.</p>
+              <Link href="/factorforge_cds_optimize" className="mt-4 inline-block text-sm font-semibold text-teal-300 underline underline-offset-4">View sequence design tool →</Link>
+            </article>
+            <article className="rounded-xl border border-amber-900 bg-amber-950/10 p-5">
+              <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="font-semibold text-zinc-100">3DP · Structure-conditioned design</h3><span className="rounded-full bg-amber-950 px-3 py-1 text-xs text-amber-300">Experimental · browser test path</span></div>
+              <p className="mt-3 text-sm text-zinc-300">Protein + uploaded structure + reviewed positions → 1DP comparator and structure-conditioned candidate.</p>
+              <p className="mt-3 text-xs text-zinc-400">Direct FactorForge browser testing uses an uploaded exact-match PDB/mmCIF chain and reviewed protein positions, without ResearchOS approval or ValidationHub recording. This MCP endpoint does not currently execute 3DP. FactorForge uses its built-in default policy; custom SOP management is paused.</p>
+              <p className="mt-3 text-xs text-zinc-400">The browser can suggest positions from declared structure confidence observations; users must accept and review them. Both modes report RNA motif scans and initiation-window MFE when available. These observations do not establish expression or folding benefits.</p>
+              <a href="https://factorforge.eijex.com" className="mt-4 inline-block text-sm font-semibold text-amber-300 underline underline-offset-4">FactorForge browser UI →</a>
+              <p className="mt-2 text-xs text-zinc-400">Direct testing does not require local ResearchOS. The retained approved research workflow remains available for later operational use.</p>
+            </article>
+          </div>
+          <div className="mt-4 rounded-xl border border-zinc-800 bg-zinc-900/50 p-4">
+            <h3 className="text-sm font-semibold text-zinc-200">Retained research workflow (for later operational use)</h3>
+            <ol className="mt-3 grid gap-3 text-xs text-zinc-400 sm:grid-cols-3">
+              <li><span className="font-semibold text-zinc-200">1. ResearchOS</span><br />Register inputs, choose a mode and track the request. This is separate from direct browser testing.</li>
+              <li><span className="font-semibold text-zinc-200">2. AgentOS → FactorForge</span><br />Check approval and run the selected optimization workflow.</li>
+              <li><span className="font-semibold text-zinc-200">3. ValidationHub</span><br />Record computational evidence for human review.</li>
+            </ol>
+            <p className="mt-3 text-xs text-zinc-400">PDB and AlphaFold tools retrieve structure information; a lookup does not run 3DP or predict a new structure. Engine generation “Gen 3” does not mean 3DP.</p>
+            <p className="mt-3 text-xs text-zinc-400">Watermark: disabled in the current testing UI. Custom SOP management is paused; the built-in default policy remains active.</p>
+          </div>
+        </section>
 
         {/* Connection snippet */}
         <div className="rounded-xl border border-zinc-800 bg-zinc-950 overflow-hidden">
