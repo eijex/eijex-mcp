@@ -60,7 +60,7 @@ async function callAgentOps(method: 'GET' | 'POST', path: string, body?: unknown
 const TOOLS = [
   {
     name: 'factorforge_cds_optimize',
-    description: 'Generate an in-silico synonymous DNA coding sequence (CDS) candidate using FactorForge public API. Rule Gen 1 and DP v2 Gen 2 are deterministic public paths; sLLM Gen 3 is an explicitly feature-gated research preview. Outputs are design-review artifacts, not experimental validation or comparative biological-performance evidence.',
+    description: 'Generate an in-silico synonymous DNA coding sequence (CDS) candidate using FactorForge CDS v3.5.10 public API. Rule Gen 1 and DP v2 Gen 2 are deterministic public paths; sLLM Gen 3 is an explicitly feature-gated research preview. Outputs are design-review artifacts, not experimental validation or comparative biological-performance evidence.',
     inputSchema: {
       type: 'object',
       properties: {

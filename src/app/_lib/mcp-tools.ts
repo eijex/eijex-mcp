@@ -31,7 +31,7 @@ export const ALL_TOOLS: McpToolDefinition[] = [
     description: 'Generate an in-silico synonymous CDS candidate for N. benthamiana.',
     longDescription:
       'Converts an amino acid sequence into a synonymous coding DNA sequence (CDS) candidate for Nicotiana benthamiana-oriented design review. ' +
-      'Uses the FactorForge public API with Rule 1.0.0 and DP v2 2.0.1 deterministic paths. DP v2.1.1 2.1.1 is an explicit local-guard path; sLLM 0.2.0-preview.1 remains feature-gated. ' +
+      'Uses the FactorForge v3.5.10 public API with Rule 1.0.0 and DP v2 2.0.1 deterministic paths. DP v2.1.1 2.1.1 is an explicit local-guard path; DP v2.3 and DP v2.4 (tropical max-plus & TASEP ramp smoothing) are available via local Python; sLLM 0.2.0-preview.1 remains feature-gated. ' +
       'Returns CAI score, GC%, and a reviewable CDS candidate.',
     tags: ['FactorForge', 'Biotech', 'DNA'],
     parameters: [
