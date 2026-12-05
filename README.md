@@ -1,6 +1,6 @@
 # Eijex MCP
 
-**Eijex MCP** is a public Model Context Protocol server that exposes Eijex bioinformatics, literature lookup, and FactorForge CDS design/review tools to MCP-compatible clients.
+**Eijex MCP** is a public Model Context Protocol server that exposes Eijex bioinformatics, literature lookup, and FactorForge tools to MCP-compatible clients. FactorForge is a constraint-aware sequence design framework that formulates biological design problems as mathematical optimization problems and solves them using dynamic programming, while its integrated quality control layer provides computational characterization, verification, and traceability of the resulting sequences.
 
 The gateway keeps product and engine versions separate. FactorForge optimization
 uses its public HTTP API; product/engine provenance comes from the response.
@@ -29,29 +29,31 @@ These synthetic engineering checks do not establish experimental performance.
 }
 ```
 
+### Lightweight Scoped Endpoints (Lower Token Overhead)
+
+To minimize per-turn tool-schema tokens, append `?scope=` to the endpoint URL. Scope filters tool discovery. Tool calls are governed by their existing access checks independently of discovery scope.
+
+- `https://mcp.eijex.com/api/mcp?scope=cds` — 4 core FactorForge CDS tools only (`optimize`, `slate`, `compare`, `batch`)
+- `https://mcp.eijex.com/api/mcp?scope=bio` — 7 public bioinformatics lookup tools only (`pubmed`, `pdb`, `kegg`, `ncbi`, `uniprot`, `alphafold`, `interpro`)
+- `https://mcp.eijex.com/api/mcp?scope=research` — all 12 public tools (CDS + bioinformatics + parameter verification)
+- `https://mcp.eijex.com/api/mcp` (`all`, default) — all public tools on public deployments; local governed `prd_b_*` tools are exposed only when `EIJEX_AGENTOPS_TOKEN` is configured on a private server.
+
 ## Available Tools
 
-| Tool | Description |
-|------|-------------|
-| `factorforge_cds_optimize` | Generate an in-silico synonymous CDS candidate with Rule, DP v2, or explicit DP v2.1.1 local-guard engine selection and pre-synthesis review metrics |
-| `factorforge_cds_slate` | Generate a research-only Top-K candidate slate with explicit generator and evidence boundaries |
-| `factorforge_cds_compare` | Compare multiple public CDS design profiles side-by-side (CAI, GC%, score) |
-| `factorforge_cds_batch` | Generate CDS candidates for up to 20 sequences in a single request |
-| `factorforge_verify_parameter` | Research workflow to verify or update a FactorForge design constant |
-| `query_pubmed` | Search PubMed for scientific literature |
-| `query_pdb` | Search RCSB PDB for 3D protein structures |
-| `query_ncbi` | Search NCBI for protein/nucleotide sequences |
-| `query_uniprot` | Search UniProt for protein sequences and annotations |
-| `query_alphafold` | Fetch AlphaFold predicted protein structures |
-| `query_kegg` | Search KEGG for biological pathways |
-| `query_clinicaltrials` | Search ClinicalTrials.gov for registered trials |
-| `query_opentargets` | Search Open Targets for drug targets and disease associations |
-| `query_fda` | Search FDA adverse events and drug labels via OpenFDA |
-| `query_reactome` | Search Reactome for biological pathways and reactions |
-| `query_chembl` | Search ChEMBL for bioactive compounds and drug targets |
-| `get_model_recommendations` | Get AI model recommendations by task type |
-| `get_skill_template` | Get a reusable skill template for a new project domain |
-| `get_operational_prompt_template` | Get reusable operational prompt templates |
+| Tool | Scope | Description |
+|------|-------|-------------|
+| `factorforge_cds_optimize` | `cds` | Generate an in-silico synonymous CDS candidate with Rule, DP v2, or explicit DP v2.1.1 engine selection (`format: "full"` or `"summary"`) |
+| `factorforge_cds_slate` | `cds` | Generate a research-only Top-K candidate slate (`format: "summary"` table by default, or `"full"` compact JSON) |
+| `factorforge_cds_compare` | `cds` | Compare multiple public CDS design profiles side-by-side (CAI, GC%, score) |
+| `factorforge_cds_batch` | `cds` | Generate CDS candidates for up to 20 sequences in a single request |
+| `factorforge_verify_parameter` | `research` | Structured research workflow to verify or update a FactorForge design constant |
+| `query_pubmed` | `bio` | Search PubMed for scientific literature |
+| `query_pdb` | `bio` | Search RCSB PDB for 3D protein structures |
+| `query_kegg` | `bio` | Search KEGG for biological pathways |
+| `query_ncbi` | `bio` | Search NCBI for protein/nucleotide sequences |
+| `query_uniprot` | `bio` | Search UniProt for protein sequences and annotations |
+| `query_alphafold` | `bio` | Fetch AlphaFold predicted protein structures |
+| `query_interpro` | `bio` | Search InterPro for protein domain architecture by UniProt accession |
 
 ## Safety & Privacy
 
@@ -63,7 +65,7 @@ FactorForge CDS generates in-silico CDS design candidates and pre-synthesis revi
 
 ## Related
 
-- [FactorForge CDS](https://factorforge.eijex.com) — CDS design and pre-synthesis sequence review with the v3.3.0 NbeV1.1 high-confidence CDS-derived active default
+- [FactorForge CDS](https://factorforge.eijex.com) — Constraint-aware dynamic programming CDS design & pre-synthesis sequence review (`NbeV1.1` host reference)
 - [mcp.eijex.com](https://mcp.eijex.com) — Web UI
 
 ## Get in Touch

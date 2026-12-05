@@ -7,6 +7,14 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ---
 
+## [1.4.4] — 2026-12-05
+
+- Job 778 (HarnessTax optimization): added dynamic MCP tool scoping via `?scope=all|cds|bio|research|prd_b` on `GET`/`POST /api/mcp` so clients can attach minimal tool sets (e.g., 4 core CDS tools via `?scope=cds`) and reduce per-turn prefix token overhead.
+- Automatically omit unconfigured local `prd_b_*` AgentOps tools from public `tools/list` when `EIJEX_AGENTOPS_TOKEN` is unset (reducing default public `tools/list` from 20 to 12 tools without changing local governed deployments).
+- Compacted JSON responses across `factorforge_cds_slate`, `factorforge_cds_optimize` (`dual_compare`), `query_interpro`, and AgentOps adapters; added optional `format: "summary" | "full"` on `factorforge_cds_slate` (default `summary` table) and `factorforge_cds_optimize` (default `full` for backward compatibility).
+- Added zero-PII stateless response headers (`X-Eijex-MCP-Scope`, `X-Eijex-MCP-Tools-Count`, `X-Eijex-MCP-Est-Tokens`) and regression tests (`tests/mcp-harness.test.mjs`).
+- Aligned `README.md` tool table with registered MCP handlers and synced `.claude-plugin/plugin.json` version to `1.4.4`.
+
 ## [1.4.3] — 2026-10-21
 
 - Job 389: describe direct stateless FactorForge 3DP browser testing; retain a clear boundary that public MCP tools do not expose this mode. ResearchOS governance is deferred in the direct test path.

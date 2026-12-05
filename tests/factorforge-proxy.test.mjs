@@ -31,3 +31,18 @@ test('rejects unsupported or persistent calls before contacting upstream', async
     assert.throws(() => optimizationRequest(args));
   }
 });
+test('summary format omits FASTA block and dual_compare uses compact JSON', async () => {
+  const fetcher = async () => Response.json({
+    success: true,
+    optimized_sequence: 'ATGGCTGCT'.repeat(50),
+    product_version: '3.6.0',
+    metrics: { cai: 0.87, gc_percent: 44.5 },
+    comparison: { rule: { cai: 0.81 }, dp: { cai: 0.87 } },
+  });
+  const summary = await optimizeViaHttp({ sequence: 'MAA', format: 'summary', engine: 'dual_compare' }, fetcher);
+  assert.match(summary, /Sequence length: 450 nt/);
+  assert.doesNotMatch(summary, /```fasta/);
+  assert.match(summary, /\{"rule":\{"cai":0\.81\},"dp":\{"cai":0\.87\}\}/);
+  const badFormat = await toolCallResult(() => optimizeViaHttp({ sequence: 'MAA', format: 'xml' }, fetcher));
+  assert.equal(badFormat.isError, true);
+});

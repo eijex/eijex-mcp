@@ -11,6 +11,15 @@ import { optimizeViaHttp, toolCallResult } from '@/app/_lib/factorforge-proxy';
  */
 
 import { NextRequest, NextResponse } from 'next/server';
+import {
+  InvalidScopeError,
+  VALID_MCP_SCOPES,
+  compactJson,
+  estimateTokens,
+  filterToolsForScope,
+  formatSlateResponse,
+  parseMcpScope,
+} from '@/app/_lib/mcp-harness';
 import { evaluateToolRisk } from '@/app/_lib/tool-risk-registry';
 import packageJson from '../../../../package.json';
 
@@ -36,8 +45,11 @@ function checkRateLimit(ip: string): boolean {
 // ── Tool definitions ───────────────────────────────────────────────────
 
 const AGENTOPS_URL = process.env.EIJEX_AGENTOPS_URL ?? 'http://127.0.0.1:8787';
-const AGENTOPS_TOKEN = process.env.EIJEX_AGENTOPS_TOKEN ?? '';
 const PRD_B_FORBIDDEN_PARAMS = ['hub_root', 'raw_sequence', 'approval_status', 'local_path', 'sequence_material_ref'];
+
+function getAgentOpsToken(): string {
+  return process.env.EIJEX_AGENTOPS_TOKEN ?? '';
+}
 
 function assertNoPrdBForbiddenParams(args: Record<string, unknown>): void {
   for (const key of PRD_B_FORBIDDEN_PARAMS) {
@@ -46,10 +58,11 @@ function assertNoPrdBForbiddenParams(args: Record<string, unknown>): void {
 }
 
 async function callAgentOps(method: 'GET' | 'POST', path: string, body?: unknown): Promise<unknown> {
-  if (!AGENTOPS_TOKEN) return 'PRD-B tools require EIJEX_AGENTOPS_TOKEN to be configured on the server.';
+  const token = getAgentOpsToken();
+  if (!token) return 'PRD-B tools require EIJEX_AGENTOPS_TOKEN to be configured on the server.';
   const resp = await fetch(`${AGENTOPS_URL}${path}`, {
     method,
-    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${AGENTOPS_TOKEN}` },
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
     body: body ? JSON.stringify(body) : undefined,
     signal: AbortSignal.timeout(30000),
   });
@@ -60,28 +73,33 @@ async function callAgentOps(method: 'GET' | 'POST', path: string, body?: unknown
 const TOOLS = [
   {
     name: 'factorforge_cds_optimize',
-    description: 'Generate an in-silico synonymous DNA coding sequence (CDS) candidate using FactorForge CDS v3.5.11 public API. Rule Gen 1 and DP v2 Gen 2 are deterministic public paths; sLLM Gen 3 is an explicitly feature-gated research preview. Outputs are design-review artifacts, not experimental validation or comparative biological-performance evidence.',
+    description: 'Generate an in-silico synonymous CDS candidate via FactorForge CDS public API (Rule, DP v2/v2.1.1 deterministic paths; sLLM feature-gated research preview). Design-review artifact only, not experimental validation.',
     inputSchema: {
       type: 'object',
       properties: {
         sequence: {
           type: 'string',
-          description: 'Amino acid sequence (single-letter code, e.g. "MSKGEELFTG...")',
+          description: 'Amino acid sequence (single-letter code, max 2000 aa)',
         },
         profile: {
           type: 'string',
-          description: 'Public design profile: balanced | high_cai | gc_target | assembly_friendly (default: balanced)',
+          description: 'Design profile (default: balanced)',
           enum: ['balanced', 'high_cai', 'gc_target', 'assembly_friendly'],
         },
         engine: {
           type: 'string',
-          description: 'Optimization engine: profile (Rule 1.0.0), dp (DP v2 2.0.1 stable), dp_v2_1_1 (2.1.1 local-guard path), dp_v2_1 (comparison compatibility), slm (Gen 3 research preview), or dual_compare. Default: profile',
+          description: 'Engine: profile | dp | dp_v2_1_1 | dp_v2_1 | slm | dual_compare (default: profile)',
           enum: ['profile', 'dp', 'dp_v2_1_1', 'dp_v2_1', 'slm', 'dual_compare'],
         },
         host: {
           type: 'string',
-          description: 'Expression host: nbenthamiana | by2 (default: nbenthamiana)',
+          description: 'Expression host (default: nbenthamiana)',
           enum: ['nbenthamiana', 'by2'],
+        },
+        format: {
+          type: 'string',
+          description: 'Response detail: full (default, includes FASTA) | summary (metrics only)',
+          enum: ['full', 'summary'],
         },
       },
       required: ['sequence'],
@@ -89,14 +107,19 @@ const TOOLS = [
   },
   {
     name: 'factorforge_cds_slate',
-    description: 'Generate a research-only Top-K FactorForge public API candidate slate. Emitted candidates pass shared computational hard checks; results do not establish biological performance.',
+    description: 'Generate a research-only Top-K FactorForge CDS candidate slate passing computational hard checks; not experimental validation.',
     inputSchema: {
       type: 'object',
       properties: {
         sequence: { type: 'string', description: 'Amino acid sequence (single-letter code)' },
         target_name: { type: 'string', description: 'Optional target label' },
         host: { type: 'string', enum: ['nbenthamiana', 'by2'], description: 'Expression host' },
-        top_k: { type: 'number', description: 'Candidate count from 1 to 10 (default: 3)' },
+        top_k: { type: 'number', description: 'Candidate count 1–10 (default: 3)' },
+        format: {
+          type: 'string',
+          enum: ['summary', 'full'],
+          description: 'Response detail: summary (default, compact table) | full (compact JSON with sequences)',
+        },
       },
       required: ['sequence'],
     },
@@ -310,6 +333,10 @@ async function handleTool(name: string, args: Record<string, unknown>): Promise<
       const sequence = String(args.sequence || '').trim().toUpperCase();
       const topK = Number(args.top_k || 3);
       const host = String(args.host || 'nbenthamiana');
+      const formatRaw = args.format ?? 'summary';
+      if (formatRaw !== 'summary' && formatRaw !== 'full') {
+        return 'Error: format must be "summary" or "full".';
+      }
       if (!sequence) return 'Error: sequence is required.';
       if (sequence.length > 2000) return 'Error: sequence exceeds maximum length of 2000 amino acids.';
       if (!Number.isInteger(topK) || topK < 1 || topK > 10) return 'Error: top_k must be an integer from 1 to 10.';
@@ -321,15 +348,7 @@ async function handleTool(name: string, args: Record<string, unknown>): Promise<
       });
       const result = await resp.json() as { error?: string; data?: unknown };
       if (!resp.ok || result.error) return `FactorForge slate API error: ${result.error || `HTTP ${resp.status}`}`;
-      return [
-        '## FactorForge Discovery Slate',
-        `FactorForge product: see returned provenance | Host: ${host} | Requested Top-K: ${topK}`,
-        '- Evidence boundary: computational research slate; no expression, yield, synthesis, or wet-lab claim.',
-        '',
-        '```json',
-        JSON.stringify(result.data, null, 2),
-        '```',
-      ].join('\n');
+      return formatSlateResponse(result.data, { host, topK, format: formatRaw });
     }
 
     // ── factorforge_cds_optimize ──────────────────────────────────────
@@ -793,12 +812,12 @@ async function handleTool(name: string, args: Record<string, unknown>): Promise<
         };
       });
 
-      return JSON.stringify({
+      return compactJson({
         query: accession,
         result_count: data.count ?? results.length,
         results: entries,
         provenance: 'interpro_api_normalized_summary',
-      }, null, 2);
+      });
     }
 
     case 'prd_b_run_factorforge': {
@@ -856,17 +875,20 @@ async function handleTool(name: string, args: Record<string, unknown>): Promise<
 }
 
 function formatAgentOps(result: unknown): string {
-  return typeof result === 'string' ? result : JSON.stringify(result, null, 2);
+  return typeof result === 'string' ? result : compactJson(result);
 }
 
 // ── JSON-RPC helpers ───────────────────────────────────────────────────
 
-function ok(id: unknown, result: unknown) {
-  return NextResponse.json({ jsonrpc: '2.0', id, result });
+function ok(id: unknown, result: unknown, headers?: Record<string, string>) {
+  return NextResponse.json({ jsonrpc: '2.0', id, result }, headers ? { headers } : undefined);
 }
 
-function err(id: unknown, code: number, message: string) {
-  return NextResponse.json({ jsonrpc: '2.0', id, error: { code, message } });
+function err(id: unknown, code: number, message: string, status?: number) {
+  return NextResponse.json(
+    { jsonrpc: '2.0', id, error: { code, message } },
+    status ? { status } : undefined,
+  );
 }
 
 // ── MCP protocol versions ──────────────────────────────────────────────
@@ -879,16 +901,36 @@ const LATEST_PROTOCOL_VERSION = SUPPORTED_PROTOCOL_VERSIONS[SUPPORTED_PROTOCOL_V
 
 // ── Route handlers ─────────────────────────────────────────────────────
 
-export async function GET() {
-  return NextResponse.json({
-    name: 'eijex-mcp',
-    version: MCP_SERVER_VERSION,
-    description: 'Eijex MCP Server — CDS design, bioinformatics lookup, and structured workflow tools',
-    transport: 'streamable-http',
-    endpoint: '/api/mcp',
-    tools: TOOLS.length,
-    source: 'https://github.com/eijex/eijex-mcp',
+export async function GET(req: NextRequest) {
+  let scope;
+  try {
+    scope = parseMcpScope(req.nextUrl.searchParams.get('scope'));
+  } catch (e) {
+    return NextResponse.json({ error: String(e instanceof Error ? e.message : e) }, { status: 400 });
+  }
+  const activeTools = filterToolsForScope(TOOLS, scope, {
+    agentOpsConfigured: Boolean(getAgentOpsToken()),
   });
+  return NextResponse.json(
+    {
+      name: 'eijex-mcp',
+      version: MCP_SERVER_VERSION,
+      description: 'Eijex MCP Server — CDS design, bioinformatics lookup, and structured workflow tools',
+      transport: 'streamable-http',
+      endpoint: '/api/mcp',
+      scope,
+      available_scopes: VALID_MCP_SCOPES,
+      tools: activeTools.length,
+      total_registered_tools: TOOLS.length,
+      source: 'https://github.com/eijex/eijex-mcp',
+    },
+    {
+      headers: {
+        'X-Eijex-MCP-Scope': scope,
+        'X-Eijex-MCP-Tools-Count': String(activeTools.length),
+      },
+    },
+  );
 }
 
 export async function POST(req: NextRequest) {
@@ -907,6 +949,16 @@ export async function POST(req: NextRequest) {
 
   const { id, method, params } = body;
 
+  let scope;
+  try {
+    scope = parseMcpScope(req.nextUrl.searchParams.get('scope'));
+  } catch (e) {
+    if (e instanceof InvalidScopeError) {
+      return err(id ?? null, e.code, e.message, e.status);
+    }
+    return err(id ?? null, -32602, String(e), 400);
+  }
+
   try {
     switch (method) {
       case 'initialize': {
@@ -915,18 +967,34 @@ export async function POST(req: NextRequest) {
           typeof requested === 'string' && SUPPORTED_PROTOCOL_VERSIONS.includes(requested)
             ? requested
             : LATEST_PROTOCOL_VERSION;
-        return ok(id, {
-          protocolVersion,
-          capabilities: { tools: {} },
-          serverInfo: { name: 'eijex-mcp', version: MCP_SERVER_VERSION },
-        });
+        return ok(
+          id,
+          {
+            protocolVersion,
+            capabilities: { tools: {} },
+            serverInfo: { name: 'eijex-mcp', version: MCP_SERVER_VERSION },
+          },
+          { 'X-Eijex-MCP-Scope': scope },
+        );
       }
 
       case 'notifications/initialized':
         return new NextResponse(null, { status: 204 });
 
-      case 'tools/list':
-        return ok(id, { tools: TOOLS });
+      case 'tools/list': {
+        const activeTools = filterToolsForScope(TOOLS, scope, {
+          agentOpsConfigured: Boolean(getAgentOpsToken()),
+        });
+        return ok(
+          id,
+          { tools: activeTools },
+          {
+            'X-Eijex-MCP-Scope': scope,
+            'X-Eijex-MCP-Tools-Count': String(activeTools.length),
+            'X-Eijex-MCP-Est-Tokens': String(estimateTokens(compactJson(activeTools))),
+          },
+        );
+      }
 
       case 'tools/call': {
         const { name, arguments: args = {} } = params as {
@@ -934,7 +1002,12 @@ export async function POST(req: NextRequest) {
           arguments?: Record<string, unknown>;
         };
         evaluateToolRisk(name, args, ip);
-        return ok(id, await toolCallResult(() => handleTool(name, args)));
+        const callRes = await toolCallResult(() => handleTool(name, args));
+        const textLength = callRes.content.map((c) => c.text).join('\n');
+        return ok(id, callRes, {
+          'X-Eijex-MCP-Scope': scope,
+          'X-Eijex-MCP-Est-Tokens': String(estimateTokens(textLength)),
+        });
       }
 
       case 'ping':
@@ -947,9 +1020,8 @@ export async function POST(req: NextRequest) {
     const status = typeof e === 'object' && e !== null && 'status' in e
       ? Number((e as { status?: number }).status)
       : 200;
-    const response = err(id, -32603, String(e));
     return status === 403 || status === 404 || status === 429
-      ? NextResponse.json(await response.json(), { status })
-      : response;
+      ? err(id, -32603, String(e), status)
+      : err(id, -32603, String(e));
   }
 }

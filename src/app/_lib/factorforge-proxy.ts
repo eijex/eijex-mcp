@@ -3,6 +3,7 @@ export class ToolExecutionError extends Error {}
 
 const profiles = ['balanced', 'high_cai', 'gc_target', 'assembly_friendly'];
 const engines = ['profile', 'dp', 'dp_v2_1', 'dp_v2_1_1', 'slm', 'dual_compare'];
+const formats = ['full', 'summary'];
 type Result = {
   success?: boolean; error?: string; optimized_sequence?: string; product_version?: string;
   metrics?: { cai?: number; gc_percent?: number };
@@ -26,6 +27,10 @@ export function optimizationRequest(args: Record<string, unknown>) {
 }
 
 export async function optimizeViaHttp(args: Record<string, unknown>, fetcher: typeof fetch = fetch): Promise<string> {
+  const format = args.format ?? 'full';
+  if (!formats.includes(String(format))) {
+    throw new ToolExecutionError('Unsupported format. Use "full" or "summary".');
+  }
   const request = optimizationRequest(args);
   let response: Response;
   try {
@@ -45,14 +50,17 @@ export async function optimizeViaHttp(args: Record<string, unknown>, fetcher: ty
     throw new ToolExecutionError('FactorForge did not return a successful design.');
   }
   const metric = (value: number | undefined, digits: number) => typeof value === 'number' && Number.isFinite(value) ? value.toFixed(digits) : 'N/A';
+  const sequenceBlock = format === 'summary'
+    ? [`- Sequence length: ${result.optimized_sequence.length} nt (pass format: "full" to include FASTA)`]
+    : ['', '**Sequence (FASTA)**', '```fasta', `>factorforge-${request.profile}`, result.optimized_sequence, '```'];
   return [
     '## FactorForge CDS Optimization',
     `Product: ${result.product_version ?? 'Not reported'} | Host: ${request.host}`,
     `Engine: ${result.provenance?.engine_id ?? 'Not reported'} ${result.provenance?.engine_version ?? ''} | Status: ${result.provenance?.engine_status ?? 'Not reported'}`,
     '- Evidence boundary: in-silico design; no expression, yield, or experimental-validity claim.',
     `- CAI: ${metric(result.metrics?.cai, 4)}`, `- GC%: ${metric(result.metrics?.gc_percent, 1)}`,
-    '', '**Sequence (FASTA)**', '```fasta', `>factorforge-${request.profile}`, result.optimized_sequence, '```',
-    ...(result.comparison ? ['', '**Engine comparison**', '```json', JSON.stringify(result.comparison, null, 2), '```'] : []),
+    ...sequenceBlock,
+    ...(result.comparison ? ['', '**Engine comparison**', '```json', JSON.stringify(result.comparison), '```'] : []),
   ].join('\n');
 }
 

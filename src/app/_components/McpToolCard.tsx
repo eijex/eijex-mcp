@@ -5,7 +5,7 @@ export default function McpToolCard({ tool }: { tool: McpToolDefinition }) {
   return (
     <Link
       href={`/${tool.name}`}
-      className="group block rounded-xl border border-zinc-800 bg-zinc-900/60 p-5 hover:border-zinc-600 hover:bg-zinc-900 transition-all duration-150"
+      className="group block rounded-xl border border-zinc-800 bg-zinc-900/60 p-5 hover:border-zinc-600 hover:bg-zinc-900 transition-[border-color,background-color] duration-150 ease-out"
     >
       <div className="flex items-start gap-3 mb-3">
         <span className="text-2xl leading-none mt-0.5">{tool.icon}</span>
@@ -19,19 +19,12 @@ export default function McpToolCard({ tool }: { tool: McpToolDefinition }) {
         </div>
       </div>
 
-      <div className="flex flex-wrap gap-1.5 mt-3">
+      <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 mt-3 text-xs text-zinc-500">
         {tool.tags.map((tag) => (
-          <span
-            key={tag}
-            className="px-2 py-0.5 rounded-full text-[10px] font-medium bg-zinc-800 text-zinc-400 border border-zinc-700"
-          >
-            {tag}
-          </span>
+          <span key={tag}>{tag}</span>
         ))}
         {tool.parameters.length === 0 && (
-          <span className="px-2 py-0.5 rounded-full text-[10px] font-medium bg-zinc-800/50 text-zinc-500 border border-zinc-700/50">
-            No params
-          </span>
+          <span className="text-zinc-500">No params</span>
         )}
       </div>
     </Link>
