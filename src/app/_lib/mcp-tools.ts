@@ -384,6 +384,12 @@ export const ALL_TOOLS: McpToolDefinition[] = [
   },
 ];
 
+export const PUBLIC_HOME_GROUPS = ['agent', 'skill', 'workflow'] as const;
+
+export const PUBLIC_HOME_TOOLS: McpToolDefinition[] = ALL_TOOLS.filter((t) =>
+  (PUBLIC_HOME_GROUPS as readonly string[]).includes(t.group)
+);
+
 export const TOOL_MAP: Record<string, McpToolDefinition> = Object.fromEntries(
   ALL_TOOLS.map((t) => [t.name, t])
 );
