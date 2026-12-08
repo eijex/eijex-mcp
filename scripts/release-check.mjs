@@ -77,10 +77,25 @@ await check('POST /api/mcp tools/list per scope (default/cds/bio/research/invali
   assert.ok(defaultToolNames.every((n) => !n.startsWith('prd_b_')), 'Public default scope must hide prd_b_* tools');
 
   const cds = await rpc('tools/list', {}, 'cds');
-  assert.equal((cds.json.result?.tools ?? []).length, 4, 'Expected 4 cds tools');
+  assert.equal(cds.status, 200);
+  assert.deepEqual((cds.json.result?.tools ?? []).map((tool) => tool.name).sort(), [
+    'factorforge_cds_batch',
+    'factorforge_cds_compare',
+    'factorforge_cds_optimize',
+    'factorforge_cds_slate',
+  ], 'Unexpected tool names for cds scope');
 
   const bio = await rpc('tools/list', {}, 'bio');
-  assert.equal((bio.json.result?.tools ?? []).length, 7, 'Expected 7 bio tools');
+  assert.equal(bio.status, 200);
+  assert.deepEqual((bio.json.result?.tools ?? []).map((tool) => tool.name).sort(), [
+    'query_alphafold',
+    'query_interpro',
+    'query_kegg',
+    'query_ncbi',
+    'query_pdb',
+    'query_pubmed',
+    'query_uniprot',
+  ], 'Unexpected tool names for bio scope');
 
   const research = await rpc('tools/list', {}, 'research');
   const researchNames = (research.json.result?.tools ?? []).map((t) => t.name);
@@ -129,6 +144,51 @@ await check('Live public lookup call (query_pubmed)', async () => {
   const text = (callRes.content ?? []).map((c) => c.text).join('\n');
   assert.match(text, /## PubMed/, 'Expected PubMed heading in query_pubmed output');
   assert.match(text, /pubmed\.ncbi\.nlm\.nih\.gov\/\d+\//, 'Expected PubMed URL in output');
+  return `200 OK, ${text.length} chars`;
+});
+
+await check('Live public lookup call (query_uniprot)', async () => {
+  const res = await rpc('tools/call', {
+    name: 'query_uniprot',
+    arguments: { query: 'P42212', max_results: 1 },
+  }, 'bio');
+  assert.equal(res.status, 200);
+  const callRes = res.json.result;
+  assert.ok(callRes, 'Missing tools/call result');
+  assert.notEqual(callRes.isError, true, `query_uniprot returned isError: ${callRes.content?.[0]?.text}`);
+  const text = (callRes.content ?? []).map((c) => c.text).join('\n');
+  assert.match(text, /P42212/, 'Expected P42212 in query_uniprot output');
+  assert.match(text, /uniprot\.org\/uniprotkb\/P42212/, 'Expected UniProt URL in output');
+  return `200 OK, ${text.length} chars`;
+});
+
+await check('Live public lookup call (query_pdb)', async () => {
+  const res = await rpc('tools/call', {
+    name: 'query_pdb',
+    arguments: { query: '1GFL', max_results: 1 },
+  }, 'bio');
+  assert.equal(res.status, 200);
+  const callRes = res.json.result;
+  assert.ok(callRes, 'Missing tools/call result');
+  assert.notEqual(callRes.isError, true, `query_pdb returned isError: ${callRes.content?.[0]?.text}`);
+  const text = (callRes.content ?? []).map((c) => c.text).join('\n');
+  assert.match(text, /## PDB/, 'Expected PDB heading in query_pdb output');
+  assert.match(text, /rcsb\.org\/structure\/1GFL/i, 'Expected RCSB 1GFL URL in output');
+  return `200 OK, ${text.length} chars`;
+});
+
+await check('Live public lookup call (query_alphafold)', async () => {
+  const res = await rpc('tools/call', {
+    name: 'query_alphafold',
+    arguments: { uniprot_accession: 'P42212' },
+  }, 'bio');
+  assert.equal(res.status, 200);
+  const callRes = res.json.result;
+  assert.ok(callRes, 'Missing tools/call result');
+  assert.notEqual(callRes.isError, true, `query_alphafold returned isError: ${callRes.content?.[0]?.text}`);
+  const text = (callRes.content ?? []).map((c) => c.text).join('\n');
+  assert.match(text, /## AlphaFold/, 'Expected AlphaFold heading in query_alphafold output');
+  assert.match(text, /alphafold\.ebi\.ac\.uk\/entry\/P42212/, 'Expected AlphaFold entry URL in output');
   return `200 OK, ${text.length} chars`;
 });
 

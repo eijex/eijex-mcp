@@ -61,3 +61,12 @@ test('homepage source documents ?scope=bio, ?scope=research, access boundary, an
   assert.match(pageSrc, /Scope filters tool discovery; tool call authorization is governed by existing access checks\./);
   assert.match(pageSrc, /Not callable on public MCP/);
 });
+
+test('upstream bio lookup handlers use RCSB v2, UniProt length field, and JSON User-Agent headers', () => {
+  const routeSrc = fs.readFileSync(path.join(repoRoot, 'src/app/api/mcp/route.ts'), 'utf8');
+  assert.match(routeSrc, /https:\/\/search\.rcsb\.org\/rcsbsearch\/v2\/query/);
+  assert.doesNotMatch(routeSrc, /rcsbsearch\/v1\/query/);
+  assert.match(routeSrc, /fields = 'accession,gene_names,protein_name,organism_name,reviewed,length'/);
+  assert.doesNotMatch(routeSrc, /sequence_length/);
+  assert.match(routeSrc, /UPSTREAM_JSON_HEADERS/);
+});

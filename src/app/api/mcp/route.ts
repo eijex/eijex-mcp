@@ -24,6 +24,10 @@ import { evaluateToolRisk } from '@/app/_lib/tool-risk-registry';
 import packageJson from '../../../../package.json';
 
 const MCP_SERVER_VERSION = packageJson.version;
+const UPSTREAM_JSON_HEADERS = {
+  Accept: 'application/json',
+  'User-Agent': `Eijex-MCP/${MCP_SERVER_VERSION} (+https://mcp.eijex.com)`,
+};
 
 // ── Rate limiting (in-memory, per serverless instance) ────────────────
 const RATE_LIMIT = 60;
@@ -511,9 +515,9 @@ async function handleTool(name: string, args: Record<string, unknown>): Promise<
         request_options: { paginate: { start: 0, rows: maxResults } },
       };
 
-      const searchResp = await fetch('https://search.rcsb.org/rcsbsearch/v1/query', {
+      const searchResp = await fetch('https://search.rcsb.org/rcsbsearch/v2/query', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...UPSTREAM_JSON_HEADERS },
         body: JSON.stringify(searchPayload),
         signal: AbortSignal.timeout(8000),
       });
@@ -524,7 +528,10 @@ async function handleTool(name: string, args: Record<string, unknown>): Promise<
       if (entries.length === 0) return `No PDB structures found for "${query}".`;
 
       const detailPromises = entries.slice(0, maxResults).map(async (e) => {
-        const detailResp = await fetch(`https://data.rcsb.org/rest/v1/core/entry/${e.identifier}`, { signal: AbortSignal.timeout(5000) });
+        const detailResp = await fetch(`https://data.rcsb.org/rest/v1/core/entry/${e.identifier}`, {
+          headers: UPSTREAM_JSON_HEADERS,
+          signal: AbortSignal.timeout(5000),
+        });
         if (!detailResp.ok) return `${e.identifier}: detail fetch failed`;
         const detail = await detailResp.json() as { struct?: { title?: string }; rcsb_entry_info?: { resolution_combined?: number[] } };
         const title = detail.struct?.title ?? '(no title)';
@@ -680,10 +687,13 @@ async function handleTool(name: string, args: Record<string, unknown>): Promise<
       const maxResults = Math.min((args.max_results as number) || 5, 10);
 
       const searchTerm = organism ? `${query} AND organism_name:${organism}` : query;
-      const fields = 'accession,gene_names,protein_name,organism_name,reviewed,sequence_length';
+      const fields = 'accession,gene_names,protein_name,organism_name,reviewed,length';
       const url = `https://rest.uniprot.org/uniprotkb/search?query=${encodeURIComponent(searchTerm)}&format=json&size=${maxResults}&fields=${fields}`;
 
-      const resp = await fetch(url, { signal: AbortSignal.timeout(8000) });
+      const resp = await fetch(url, {
+        headers: UPSTREAM_JSON_HEADERS,
+        signal: AbortSignal.timeout(8000),
+      });
       if (!resp.ok) return `UniProt search failed: HTTP ${resp.status}`;
 
       const data = await resp.json() as {
@@ -719,6 +729,7 @@ async function handleTool(name: string, args: Record<string, unknown>): Promise<
       const accession = (args.uniprot_accession as string).trim().toUpperCase();
 
       const resp = await fetch(`https://alphafold.ebi.ac.uk/api/prediction/${accession}`, {
+        headers: UPSTREAM_JSON_HEADERS,
         signal: AbortSignal.timeout(8000),
       });
 
